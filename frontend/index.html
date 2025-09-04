@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>实时音频效果器 & 分析工作站</title>
+    <link rel="stylesheet" href="/assets/style.css">
+    <link rel="icon" href="data:,">
+</head>
+<body>
+<div class="container">
+    <h1>实时音频效果器 & 分析工作站</h1>
+    <div class="main-layout">
+        <div class="controls-panel">
+            <fieldset class="control-group">
+                <legend>1. 音频文件</legend>
+                <input type="file" id="fileInput" accept="audio/*">
+            </fieldset>
+
+            <fieldset class="control-group">
+                <legend>2. 带通滤波器 (BPF)</legend>
+                <label class="toggle-label"><input type="checkbox" id="bpf-enable-checkbox" checked> 启用BPF</label>
+                <div id="bpf-sliders-container">
+                    <label>中心频率 (Hz): <span id="center-freq-value" class="param-display">1000 Hz</span></label>
+                    <input type="range" id="center-freq-slider" min="20" max="20000" value="1000" step="10">
+                    <label>Q值: <span id="q-value-value" class="param-display">1.0</span></label>
+                    <input type="range" id="q-value-slider" min="0.1" max="10" value="1.0" step="0.1">
+                </div>
+            </fieldset>
+
+            <fieldset class="control-group">
+                <legend>3. 群延迟校正 (APF 模块)</legend>
+                <label class="toggle-label"><input type="checkbox" id="apf-module-enable-checkbox"> 启用APF模块</label>
+                <div id="apf-controls-container" style="display: none;">
+                    <hr>
+                    <label>APF 1 频率 (Hz): <span id="apf1-freq-value" class="param-display">800 Hz</span></label>
+                    <input type="range" id="apf1-freq-slider" min="20" max="20000" value="800" step="10">
+                    <label>APF 1 Q值: <span id="apf1-q-value" class="param-display">1.0</span></label>
+                    <input type="range" id="apf1-q-slider" min="0.1" max="10" value="1.0" step="0.1">
+                    <hr>
+                    <label>APF 2 频率 (Hz): <span id="apf2-freq-value" class="param-display">1200 Hz</span></label>
+                    <input type="range" id="apf2-freq-slider" min="20" max="20000" value="1200" step="10">
+                    <label>APF 2 Q值: <span id="apf2-q-value" class="param-display">1.0</span></label>
+                    <input type="range" id="apf2-q-slider" min="0.1" max="10" value="1.0" step="0.1">
+                    <hr>
+                    <div class="playback-controls" style="margin-top: 10px;">
+                        <button id="fitApfBtn">一键拟合延迟</button>
+                        <button id="autoAlignDelayBtn">自动对齐延迟</button> 
+                    </div>
+                </div>
+            </fieldset>
+
+            <fieldset class="control-group">
+                <legend>4. 谐波激励</legend>
+                <label for="exciter-func-select">激励函数</label>
+                <select id="exciter-func-select"></select>
+                <label>谐波增益 (dB): <span id="harmonic-gain-value" class="param-display">0.0 dB</span></label>
+                <input type="range" id="harmonic-gain-slider" min="-24" max="24" value="0" step="0.5">
+            </fieldset>
+           
+            <fieldset class="control-group">
+                <legend>5. 最终混合</legend>
+                 <label>干/湿信号混合比例 (Wet %): <span id="mix-percent-value" class="param-display">100 %</span></label>
+                <input type="range" id="mix-percent-slider" min="0" max="500" value="100" step="1">
+            </fieldset>
+            
+             <div class="playback-controls">
+                <button id="playBtn" disabled>播放</button>
+                <button id="abSwitchBtn" disabled>对比: 混合后 (B)</button>
+                <button id="downloadBtn" disabled>下载处理后音频</button>
+            </div>
+            <div class="progress-bar-container">
+                <span id="currentTime">00:00</span>
+                <input type="range" id="progressBar" value="0" min="0" max="100" step="0.01" />
+                <span id="totalDuration">00:00</span>
+            </div>
+             <div id="status" class="status">请选择一个音频文件</div>
+        </div>
+        <div class="visualizers-panel">
+            <div class="function-visualizer">
+                <p>函数输入/输出映射图</p>
+                <canvas id="functionCanvas"></canvas>
+                <div id="functionNameDisplay"></div>
+            </div>
+            <div class="visualizers">
+                <div class="viz-window viz-window-fft">
+                    <p>FFT 频谱 (红色: 湿信号 / 蓝色: 混合后)</p>
+                    <div class="viz-container">
+                        <div class="axis-labels y-axis-labels" id="fftYAxis"></div>
+                        <canvas id="fftCanvas"></canvas>
+                        <div class="axis-labels x-axis-labels" id="fftXAxis"></div>
+                    </div>
+                </div>
+                <div class="viz-window viz-window-rms">
+                    <p>RMS 响度 (混合后)</p>
+                    <div class="viz-container">
+                        <div class="axis-labels y-axis-labels" id="rmsYAxis"></div>
+                         <canvas id="rmsCanvas"></canvas>
+                    </div>
+                    <div id="rms-display">-∞ dBFS</div>
+                </div>
+            </div>
+            <div class="filter-analysis">
+                <div class="analysis-window">
+                    <p>组合频率响应 (dB)</p>
+                    <div class="viz-container">
+                        <div class="axis-labels y-axis-labels" id="magnitudeYAxis"></div>
+                        <canvas id="magnitudeCanvas"></canvas>
+                        <div class="axis-labels x-axis-labels" id="magnitudeXAxis"></div>
+                    </div>
+                </div>
+                <div class="analysis-row">
+                    <div class="analysis-window">
+                        <p>组合相位响应 (度)</p>
+                        <div class="viz-container">
+                            <div class="axis-labels y-axis-labels" id="phaseYAxis"></div>
+                            <canvas id="phaseCanvas"></canvas>
+                            <div class="axis-labels x-axis-labels" id="phaseXAxis"></div>
+                        </div>
+                    </div>
+                    <div class="analysis-window">
+                        <p>组合群延迟 (ms)</p>
+                        <div class="viz-container">
+                            <div class="axis-labels y-axis-labels" id="gdYAxis"></div>
+                            <canvas id="groupDelayCanvas"></canvas>
+                            <div class="axis-labels x-axis-labels" id="gdXAxis"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="module" src="/src/app.js"></script>
+</body>
+</html>
